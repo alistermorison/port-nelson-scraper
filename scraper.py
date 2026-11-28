@@ -1,4 +1,5 @@
 import time
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 import os
 import json
@@ -54,13 +55,36 @@ class HarborConditions(BaseModel):
 #
 # Each station: its columns, and how many frames in a row (including this one) count
 # as frozen. Current at No 2 Pile changes slowly in 0.1 kn steps, so it gets longer.
+# Both tide gauges holding exactly still for an hour doesn't happen either, even at
+# high or low water.
 STATIONS = {
     "Main Wharf": (["main_wharf_wind", "main_wharf_gust", "main_wharf_dir"], 6),   # 30 min
     "Fairway Beacon": (["fairway_wind", "fairway_gust", "fairway_dir"], 6),      # 30 min
     "No 2 Pile": (["no2_pile_velocity", "no2_pile_dir"], 12),                    # 1 hour
+    "Tide gauges": (["pn_tide", "fairway_tide"], 12),                           # 1 hour
 }
 
 RED_FLAGS = {"main_wharf_red": "Main Wharf", "fairway_red": "Fairway Beacon", "no2_pile_red": "No 2 Pile"}
+
+# Every number read off the image. They are also saved as text in raw_frame (before
+# any blanking), so the checks below can compare against what the image really
+# showed, even for rows that were stored blank.
+READINGS = ["pn_tide", "fairway_tide", "sig_wave_height", "h10_wave_height",
+            "main_wharf_wind", "main_wharf_gust", "main_wharf_dir",
+            "no2_pile_velocity", "no2_pile_dir",
+            "fairway_wind", "fairway_gust", "fairway_dir"]
+
+# 4. Replayed frame check
+# When the whole display freezes (27-29 Nov 2026), the image keeps refreshing but
+# shows the same numbers for days, now and then switching to another old frame
+# for a few minutes. Each switch reset the frozen check above, so half an hour of
+# stale wind got stored each time. Real conditions never repeat all twelve numbers
+# exactly, so a frame that matches one from at least REPLAY_MINUTES ago is stale.
+REPLAY_MINUTES = 30
+REPLAY_LOOKBACK_DAYS = 7
+
+def frame_key(raw):
+    return json.dumps({k: raw.get(k) for k in READINGS}, sort_keys=True)
 
 def blank_red_stations(data):
     for flag, name in RED_FLAGS.items():
@@ -70,29 +94,39 @@ def blank_red_stations(data):
                 data[c] = None
     return data
 
-def blank_frozen_stations(data):
-    for name, (cols, frames) in STATIONS.items():
-        current = [data.get(c) for c in cols]
+def is_replayed_frame(key):
+    now = datetime.now(timezone.utc)
+    rows = (supabase.table("harbor_conditions").select("id")
+            .eq("raw_frame", key)
+            .lt("created_at", (now - timedelta(minutes=REPLAY_MINUTES)).isoformat())
+            .gte("created_at", (now - timedelta(days=REPLAY_LOOKBACK_DAYS)).isoformat())
+            .limit(1).execute().data)
+    return bool(rows)
+
+def blank_frozen_stations(data, raw):
+    # Recent frames as the image showed them: raw_frame where we have it, else the
+    # stored columns (older rows; blank ones are skipped, so a long freeze that
+    # started before raw_frame existed stays blank until the numbers change).
+    rows = (supabase.table("harbor_conditions")
+            .select(",".join(["image_update", "raw_frame"] + READINGS))
+            .order("created_at", desc=True)
+            .limit(36)
+            .execute().data)
+    frames, seen = [], {raw.get("image_update")}
+    for r in rows:
+        # Count each webcam frame once; a repeated frame is not a new reading.
+        if r["image_update"] in seen:
+            continue
+        seen.add(r["image_update"])
+        frames.append(json.loads(r["raw_frame"]) if r.get("raw_frame") else r)
+    for name, (cols, n) in STATIONS.items():
+        current = [raw.get(c) for c in cols]
         if any(v is None for v in current):
             continue
-        # Latest stored readings for this station (rows already blanked are skipped,
-        # so a long freeze stays blank until the numbers change).
-        rows = (supabase.table("harbor_conditions")
-                .select(",".join(["image_update"] + cols))
-                .not_.is_(cols[0], "null")
-                .order("created_at", desc=True)
-                .limit(frames * 3)
-                .execute().data)
-        previous, seen = [], {data.get("image_update")}
-        for r in rows:
-            # Count each webcam frame once; a repeated frame is not a new reading.
-            if r["image_update"] in seen:
-                continue
-            seen.add(r["image_update"])
-            previous.append([r[c] for c in cols])
-        previous = previous[:frames - 1]
-        if len(previous) == frames - 1 and all(p == current for p in previous):
-            print(f"{name} looks frozen at {current} for {frames} frames; storing nulls for it.")
+        previous = [[f.get(c) for c in cols] for f in frames]
+        previous = [p for p in previous if all(v is not None for v in p)][:n - 1]
+        if len(previous) == n - 1 and all(p == current for p in previous):
+            print(f"{name} looks frozen at {current} for {n} frames; storing nulls for it.")
             for c in cols:
                 data[c] = None
     return data
@@ -124,13 +158,21 @@ def main():
                 print("Max retries reached. Google servers are completely unavailable.")
                 raise e
 
-    data = blank_red_stations(json.loads(response.text))
+    raw = json.loads(response.text)
+    key = frame_key(raw)
+    data = blank_red_stations(dict(raw))
 
     try:
-        data = blank_frozen_stations(data)
+        if is_replayed_frame(key):
+            print("The whole image repeats an earlier frame (display frozen); storing nulls for every reading.")
+            for c in READINGS:
+                data[c] = None
+        else:
+            data = blank_frozen_stations(data, raw)
     except Exception as e:
         # Never lose a reading because the check failed.
         print(f"Frozen sensor check failed ({e}); storing the values as read.")
+    data["raw_frame"] = key
     
     # Direction columns are integers in Supabase; wave heights may be null
     # if the image doesn't show them.

@@ -61,7 +61,7 @@ function nowWall() { const n = nzNow(); return M.wallMin(n.y, n.mo, n.d, n.h, n.
 // ---------- conditions ----------
 function conditions() {
   const { y, mo, d } = raceDate();
-  const t0 = wallAt(S.start1);
+  const t0 = wallAt(S.decide);   // the wind entered is the wind when the RO decides
   const sd = $('shiftDir').value;
   const tws = Math.max(0, parseFloat($('tws').value) || 0);
   const hist = H ? M.historyCurve(H, mo, tws) : null;
@@ -70,7 +70,7 @@ function conditions() {
   if (trend === 'history' && !hist) trend = 'steady';
   return {
     tws, twd: ((parseFloat($('twd').value) || 0) % 360 + 360) % 360,
-    trend, hist: hist ? { ...hist, origin: wallAt('17:45') } : null,
+    trend, hist: hist ? { ...hist, origin: wallAt(H.origin || '17:20') } : null,
     shiftDir: sd === '' ? null : +sd, shiftAt: sd === '' ? null : wallAt($('shiftAt').value || '18:45'),
     sunset: M.sunsetWall(y, mo, d, -41.25, 173.28, tzHours(y, mo, d)), fc, t0,
   };
@@ -178,21 +178,22 @@ function renderOptions() {
 }
 
 function renderHistory(cond) {
+  $('twsLabel').textContent = `Wind at ${S.decide} (kn)`;
   const h = cond.hist, MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   if (!H) { $('hist').textContent = 'Harbour history not loaded.'; }
   else if (!h) { $('hist').textContent = 'Not enough past evenings like this in the harbour history: using a steady wind.'; }
   else {
-    const i = 4, at = M.fmtClock(h.origin + h.steps[i]), mo = raceDate().mo;
+    const i = 5, at = M.fmtClock(h.origin + h.steps[i]), mo = raceDate().mo;
     const span = h.monthsAround ? `${MON[(mo + 11 - h.monthsAround) % 12]}–${MON[(mo - 1 + h.monthsAround) % 12]}` : MON[mo - 1];
-    $('hist').textContent = `Harbour history: ${h.n} evenings (${span}, starting ${h.band[0]}–${h.band[1] > 50 ? '+' : h.band[1]} kn). By ${at} the wind is usually ${Math.round(h.ratio[i] * 100)}% of the start wind; 1 evening in 10 it is below ${Math.round(h.p10[i] * 100)}%.${$('trend').value === 'history' ? '' : ' (Not in use: pick "Follow the harbour history".)'}`;
+    $('hist').textContent = `Harbour history: ${h.n} evenings (${span}, ${h.band[0]}–${h.band[1] > 50 ? '+' : h.band[1]} kn at ${H.origin || '17:20'}). By ${at} the wind is usually ${Math.round(h.ratio[i] * 100)}% of the wind at ${S.decide}; 1 evening in 10 it is below ${Math.round(h.p10[i] * 100)}%.${$('trend').value === 'history' ? '' : ' (Not in use: pick "Follow the harbour history".)'}`;
   }
-  const mc = M.modelChange(fc, cond.t0);
+  const span = wallAt(S.start1) + 120 - cond.t0, mc = M.modelChange(fc, cond.t0, span);
   const el = $('model');
   if (mc) {
     const sp = mc.ds <= -5 ? `drop ${Math.round(-mc.ds)} kn` : mc.ds >= 5 ? `rise ${Math.round(mc.ds)} kn` : '';
     const dr = Math.abs(mc.dd) >= 45 ? `${mc.dd > 0 ? 'veer' : 'back'} ${Math.round(Math.abs(mc.dd))}° to ${Math.round(mc.to.d)}°` : '';
     el.hidden = false;
-    el.textContent = `The weather model expects the wind to ${[sp, dr].filter(Boolean).join(' and ')} by ${M.fmtClock(cond.t0 + 120)} (${Math.round(mc.from.s)} kn from ${Math.round(mc.from.d)}° to ${Math.round(mc.to.s)} kn from ${Math.round(mc.to.d)}°). The harbour history doesn't know about fronts: consider "Follow the forecast".`;
+    el.textContent = `The weather model expects the wind to ${[sp, dr].filter(Boolean).join(' and ')} by ${M.fmtClock(cond.t0 + span)} (${Math.round(mc.from.s)} kn from ${Math.round(mc.from.d)}° to ${Math.round(mc.to.s)} kn from ${Math.round(mc.to.d)}°). The harbour history doesn't know about fronts: consider "Follow the forecast".`;
   } else el.hidden = true;
 }
 
@@ -291,7 +292,7 @@ function renderFleets() {
 }
 
 // ---------- settings ----------
-const SET = [['s_start1', 'start1', 't'], ['s_start2', 'start2', 't'], ['s_limitFirst', 'limitFirst'], ['s_limitOther', 'limitOther'], ['s_target', 'target', 'pct'],
+const SET = [['s_decide', 'decide', 't'], ['s_start1', 'start1', 't'], ['s_start2', 'start2', 't'], ['s_limitFirst', 'limitFirst'], ['s_limitOther', 'limitOther'], ['s_target', 'target', 'pct'],
   ['s_pace', 'pace', 'pct'], ['s_ebbMax', 'ebbMax'], ['s_upQ', 'upQ'], ['s_dnQ', 'dnQ'], ['s_qualityBand', 'qualityBand', 'pct'], ['s_reachMax', 'reachMax', 'pct']];
 const WINS = [['s_w1a', 'win1', 0], ['s_w1b', 'win1', 1], ['s_w2a', 'win2', 0], ['s_w2b', 'win2', 1]];
 function fillSettings() {
@@ -354,10 +355,10 @@ function fcAt(t) {
   return { s: a.s + (b.s - a.s) * f, d: (a.d + ((((b.d - a.d) + 540) % 360) - 180) * f + 360) % 360 };
 }
 function fillWindFromForecast() {
-  const f = fcAt(wallAt(S.start1));
+  const f = fcAt(wallAt(S.decide));
   if (!f) { $('src').textContent = 'No Open-Meteo forecast for this date (it covers the next 7 days): type in the wind you expect.'; return; }
   $('tws').value = Math.round(f.s * 2) / 2; $('twd').value = Math.round(f.d / 5) * 5;
-  $('src').textContent = `Open-Meteo forecast for ${S.start1} in Tasman Bay. Change it to what you see on the water.`;
+  $('src').textContent = `Open-Meteo forecast for ${S.decide} in Tasman Bay. Change it to what you see on the water.`;
 }
 async function loadHistory() {
   for (const u of HISTORY_URLS) {

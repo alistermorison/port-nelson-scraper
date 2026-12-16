@@ -62,7 +62,7 @@ details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;alig
     <div class="card">
       <div class="row">
         <div><label for="date">Race date</label><input id="date" type="date"></div>
-        <div><label for="tws">Wind now (kn)</label><input id="tws" type="number" min="0" max="40" step="0.5" inputmode="decimal"></div>
+        <div><label for="tws" id="twsLabel">Wind at 17:20 (kn)</label><input id="tws" type="number" min="0" max="40" step="0.5" inputmode="decimal"></div>
         <div><label for="twd">From (°T)</label><input id="twd" type="number" min="0" max="359" step="5" inputmode="numeric"></div>
       </div>
       <div class="row">
@@ -155,6 +155,7 @@ details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;alig
       <div class="card">
         <h3>Race</h3>
         <div class="row">
+          <div><label for="s_decide">Course decision</label><input id="s_decide" type="time"></div>
           <div><label for="s_start1">Div 1 start</label><input id="s_start1" type="time"></div>
           <div><label for="s_start2">Div 2 start</label><input id="s_start2" type="time"></div>
         </div>
@@ -210,8 +211,8 @@ details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;alig
       <li>The wind follows your expected change. The app runs each course 400 times, varying the overall wind and each boat's performance by the amount seen in TBCC results (about ±4% in breeze, ±8% in light air).</li>
       <li>It looks only at courses where the first boat finishes inside the division's target (Div 1 80–90 min, Div 2 75–85 min) with at least a 95% chance that every counted boat finishes. Courses that are 65% or more reaching are never picked. Among the rest it takes the most upwind and downwind sailing, then the longer course. If nothing fits, it takes the longest course that passes, then one that passes if shortened at the NYC–Pile 0 line.</li>
       <li>During the race, enter when the leader rounds a mark: the app rescales the pace from the real time and re-checks the finish, the shortened finish and any extension.</li>
-      <li>Wind now: the Port Nelson Fairway station when it is reporting, otherwise the Open-Meteo forecast (a weather model, not a measurement). Always correct it to what you see on the water.</li>
-      <li>Expected change: by default the harbour history, which is what the Fairway wind did on past evenings like tonight (same start wind band, nearest months, at least 8 evenings), rebuilt every night from the saved harbour data. Their spread sets how uncertain the evening is. The weather model is used to warn about big gradient changes (5 kn or 45° within two hours); choose "Follow the forecast" to race on it.</li>
+      <li>Wind at decision time (17:20 by default, change it in Settings): the wind on the water when the RO chooses the course, before sign-on. The page offers the Port Nelson Fairway station when it is reporting, otherwise the Open-Meteo forecast for that time (a weather model, not a measurement). Always correct it to what you see.</li>
+      <li>Expected change: by default the harbour history, which is what the Fairway wind did after the decision time on past evenings like tonight (same start wind band, nearest months, at least 8 evenings), rebuilt every night from the saved harbour data. Their spread sets how uncertain the evening is. The weather model is used to warn about big gradient changes (5 kn or 45° within two hours); choose "Follow the forecast" to race on it.</li>
       <li>Fleets are the entries of the current Wednesday series, from its Sailwave results; until the new series has results, the previous series' entries are used.</li>
     </ul>
   </details>

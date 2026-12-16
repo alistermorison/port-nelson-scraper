@@ -1,0 +1,39 @@
+<!DOCTYPE html><html><head><title>model test</title></head><body><pre id="o">running</pre>
+<script type="module">
+import { DATA } from './data.js';
+import * as M from './logic.js';
+const S = { ...M.DEFAULTS }; const out = [];
+// 1. distances vs course card
+for (const id of M.allCourseIds(DATA)) { const c = M.buildCourse(DATA, id); out.push(`${id.padEnd(4)} ${c.dist?.toFixed(2) ?? c.card} card=${c.card ?? '-'} legs=${c.legs.map(l => l.to + ':' + l.dist.toFixed(2) + '@' + l.brg.toFixed(0)).join(' ')}`); }
+// 2. spreadsheet logged races (old Div 1-3 average ratings .78/.68/.55), no tide
+const dirs = { SW: 225, NE: 45, NNE: 22, 'N & ENE': 45 };
+const races = [[1,'A',12,'SW','0:55:06','1:02:48'],[2,'B',12,'SW','0:51:22','0:59:28'],[3,'C',12,'SW','0:50:14','0:58:04'],
+ [1,'F',20,'NE','1:17:47','1:31:21'],[2,'A',20,'NE','0:59:06','1:08:04'],[3,'B',20,'NE','0:59:47','1:18:28'],
+ [1,'F',17,'NE','1:13:04','1:21:41'],[2,'D',17,'NE','1:03:27','1:08:13'],[3,'B',17,'NE','0:57:14','1:04:29'],
+ [1,'F',20,'NE','1:12:52','1:22:32'],[2,'E',20,'NE','1:09:28','1:22:00'],[3,'J',20,'NE','0:46:40','1:03:59'],
+ [1,'A',10,'NNE','0:57:43','1:18:36'],[2,'B',10,'NNE','1:06:03','1:16:53'],[3,'C',10,'NNE','1:13:38','1:36:20'],
+ [1,'I',15,'N & ENE','1:13:38','1:26:04'],[2,'H',15,'N & ENE','1:12:13','1:19:40'],[3,'G',15,'N & ENE','1:17:34','1:27:33']];
+const rat = { 1: 0.78, 2: 0.68, 3: 0.55 }; const hm = s => { const [h, m, x] = s.split(':').map(Number); return h * 60 + m + x / 60; };
+let err = [];
+out.push('\nDiv course wind  first  last  | model(avg boat)  colC-only');
+for (const [dv, cid, ws, dn, f, l] of races) {
+  const c = M.buildCourse(DATA, cid); const cond = { tws: ws, twd: dirs[dn], trend: 'steady', t0: 0 };
+  const t = M.boatRun(c, rat[dv], 1, 1, 0, cond, null, S).at(-1);
+  const colc = c.dist / (M.baseSpeed(ws, S) * rat[dv] / 0.88) * 60;
+  const mid = (hm(f) + hm(l)) / 2; err.push(Math.log(t / mid));
+  out.push(`${dv} ${cid} ${ws} ${dn.padEnd(7)} ${hm(f).toFixed(0)} ${hm(l).toFixed(0)} | ${t.toFixed(0)}  ${colc.toFixed(0)}`);
+}
+const mean = err.reduce((a, b) => a + b) / err.length, sd = Math.sqrt(err.reduce((a, b) => a + (b - mean) ** 2, 0) / err.length);
+out.push(`log error vs mid of first/last: mean ${mean.toFixed(3)} sd ${sd.toFixed(3)}`);
+// 3. tonight example
+const tide = M.makeTide(DATA.tides); const t0 = M.wallMin(2026, 12, 16, 17, 55);
+out.push('\ntide 16 Dec: ' + tide.around(t0).map(e => M.fmtClock(e.t) + ' ' + e.h).join(', ') + ' stream@18:30 ' + tide.stream(t0 + 35, S).toFixed(2));
+const cond = { tws: 10, twd: 340, trend: 'steady', t0 };
+const boats = DATA.fleets['2'].map(b => ({ ...b, include: !DATA.excluded.includes(b.name) }));
+const t1 = performance.now();
+const res = M.allCourseIds(DATA).map(id => M.evaluate(M.buildCourse(DATA, id), boats, t0 + 5, cond, tide, S));
+out.push(`Div2 10kn 340: ${(performance.now() - t1).toFixed(0)} ms`);
+for (const r of res) out.push(`${r.id.padEnd(4)} ${r.dist?.toFixed(1)} P=${r.P.toFixed(2)} Ps=${r.Pshort.toFixed(2)} lead=${r.leaderMed.toFixed(0)} last95=${r.last95.toFixed(0)} wl=${r.wl.toFixed(2)} lim=${r.limiting}`);
+out.push('REC ' + JSON.stringify((({ id, mode, P }) => ({ id, mode, P }))(M.recommend(res, S))));
+document.getElementById('o').textContent = out.join('\n');
+</script></body></html>

@@ -6,7 +6,7 @@ const D = Math.PI / 180;
 export const REF_RATING = 0.88; // rating that the base speeds (Course guide col C) apply to
 
 export const DEFAULTS = {
-  start1: '17:55', start2: '18:00',
+  decide: '17:20', start1: '17:55', start2: '18:00',
   limitFirst: 100, limitOther: 120,      // NOR: first boat 100 min, other boats 120 min
   target: 0.95,
   win1: [80, 90], win2: [75, 85],       // target first-boat time (min) for Div 1 / Div 2
@@ -201,8 +201,8 @@ export function historyCurve(H, month, tws) {
     turn.push(ts.length ? q(ts, 0.5) : null);
   }
   // Wind uncertainty for the Monte Carlo: the spread (10th-90th percentile, as a log sigma) of each
-  // evening's average wind over the race (30-120 min in), relative to its start wind.
-  const avgs = pool.map(e => { const v = e[2].slice(1, 5).filter(x => x != null); return v.length ? v.reduce((a, b) => a + b) / v.length : null; })
+  // evening's average wind over the race (30-150 min after the decision), relative to its start wind.
+  const avgs = pool.map(e => { const v = e[2].slice(1, 6).filter(x => x != null); return v.length ? v.reduce((a, b) => a + b) / v.length : null; })
     .filter(v => v > 0).sort((a, b) => a - b);
   const sigmaW = avgs.length >= 5 ? Math.max(0.1, Math.min(0.35, Math.log(q(avgs, 0.9) / q(avgs, 0.1)) / 2.56)) : 0.2;
   return { steps: H.steps, ratio, p10, p90, turn, n: pool.length, monthsAround: k, band, sigmaW };
@@ -210,9 +210,9 @@ export function historyCurve(H, month, tws) {
 
 // Big changes the weather model expects between the start and two hours later (gradient wind):
 // returns null unless the speed changes by 5 kn or more or the direction by 45 degrees or more.
-export function modelChange(fc, t0) {
+export function modelChange(fc, t0, span = 120) {
   if (!fc || fc.length < 2) return null;
-  const a = interpFc(fc, t0), b = interpFc(fc, t0 + 120);
+  const a = interpFc(fc, t0), b = interpFc(fc, t0 + span);
   if (!a || !b) return null;
   const ds = b.s - a.s, dd = ((b.d - a.d + 540) % 360) - 180;
   if (Math.abs(ds) < 5 && Math.abs(dd) < 45) return null;

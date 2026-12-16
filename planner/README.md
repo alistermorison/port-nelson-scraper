@@ -8,11 +8,11 @@ port-nelson-weather site.
 
 Where the numbers come from:
 
-- **Wind now**: the Port Nelson Fairway station (`harbor_conditions`) when its last reading is under
+- **Wind at decision time** (17:20, a setting): the Port Nelson Fairway station (`harbor_conditions`) when its last reading is under
   20 minutes old, otherwise the Open-Meteo forecast. The RO always corrects it.
-- **Expected change**: `evening.json`, which holds what the Fairway wind did from 17:45 to 20:15 on
+- **Expected change**: `evening.json`, which holds what the Fairway wind did from 17:20 (when the RO picks the course) to 20:20 on
   every evening with harbour data. The page pools evenings with tonight's start wind band from the
-  nearest months (at least 8 of them). Their median is the wind curve, and the spread of their
+  nearest months (at least 8 of them) with the same wind at 17:20. Their median is the wind curve, and the spread of their
   race-average wind sets the uncertainty used by the Monte Carlo. The file is rebuilt every night by
   `.github/workflows/planner-history.yml` running `tools/build_evening.py`. The page reads it from
   GitHub, so that commit doesn't need a Netlify deploy.

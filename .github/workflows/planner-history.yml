@@ -1,0 +1,37 @@
+name: Wednesday planner history
+# Nightly: rebuild the evening wind history (planner/evening.json) from all harbour data. The
+# planner reads it from GitHub (raw.githubusercontent.com), so the commit needs no Netlify deploy.
+on:
+  schedule:
+    - cron: '45 14 * * *' # 02:45 NZST / 03:45 NZDT
+  workflow_dispatch:
+  pull_request:
+    paths: ['planner/tools/build_evening.py', '.github/workflows/planner-history.yml']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: climatology
+  cancel-in-progress: false
+
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Rebuild the history (dry run on pull requests)
+        run: python planner/tools/build_evening.py ${{ github.event_name == 'pull_request' && '--dry-run' || '' }}
+      - name: Commit if it changed
+        if: github.event_name != 'pull_request'
+        run: |
+          if git diff --quiet -- planner/evening.json; then echo "No change"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898+github-actions[bot]@users.noreply.github.com"
+          git add planner/evening.json
+          git commit -m "Rebuild planner evening history"
+          git pull --rebase
+          git push

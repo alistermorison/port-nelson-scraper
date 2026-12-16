@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wednesday course planner</title>
+<meta name="claude:search" content="A phone planner for a sailing club race officer that recommends the course for each division on a Wednesday evening race. Enter tonight's wind and expected change; it simulates every boat on every course with the tide and shows the longest windward-leeward course that all boats are likely to finish within the time limit, with predicted finish times, a course map and shortening advice during the race.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--sea:light-dark(#bfe3ee,#123341);--land:light-dark(#fbfbf2,#0d1c24);--ink:light-dark(#13242e,#e8f0f2);--soft:light-dark(#4b5f69,#9fb3bb);--brown:light-dark(#a8551b,#e0995f);--route:light-dark(#d6127e,#ff5fb0);--card:light-dark(#ffffff,#152a35);--line:light-dark(#d9e3e6,#27414e);--ok:light-dark(#1f7a4d,#5fd39a);--warn:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--land);color:var(--ink);font:16px/1.5 Overpass,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-weight:800;line-height:1.1;margin:0}
+h1{font-size:clamp(28px,6vw,40px)}h2{font-size:22px;margin-bottom:10px}h3{font-size:17px}
+header{background:var(--sea);padding:18px 16px 14px}
+.wrap{max-width:1100px;margin:0 auto;padding:0 16px}
+header .wrap{padding:0}
+.sub{color:var(--soft);font-size:15px;margin-top:4px}
+section{padding:18px 0;border-top:1px solid var(--line)}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+label{display:block;font-size:14px;color:var(--soft);margin-bottom:4px}
+input,select,button{font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:8px 10px;width:100%}
+button{background:var(--ink);color:var(--land);font-weight:600;cursor:pointer;width:auto;padding:8px 16px}
+button.ghost{background:transparent;color:var(--ink)}
+:focus-visible{outline:3px solid var(--route);outline-offset:2px}
+.row{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));margin-bottom:10px}
+.tag{display:inline-block;font-size:13px;padding:2px 8px;border-radius:99px;background:var(--sea);color:var(--ink)}
+.big{font-size:clamp(34px,8vw,56px);font-weight:800;line-height:1;color:var(--route)}
+.rec{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;font-size:15px}.kv b{font-weight:600}
+.ok{color:var(--ok);font-weight:600}.warn{color:var(--warn);font-weight:600}
+.bar{display:flex;height:14px;border-radius:7px;overflow:hidden;margin:8px 0 4px;background:var(--line)}
+.bar span{display:block}.up{background:var(--route)}.dn{background:var(--brown)}.re{background:var(--soft);opacity:.45}
+.legend{font-size:13px;color:var(--soft)}
+.note{font-size:14px;color:var(--soft)}
+.advice{border-left:4px solid var(--route);padding:6px 10px;margin-top:10px;background:var(--land)}
+table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:6px 6px;border-bottom:1px solid var(--line)}th{color:var(--soft);font-weight:600}
+td.n,th.n{text-align:right}
+tr.pick td{font-weight:700}
+.scroll{overflow-x:auto}
+.map{width:100%;height:auto;display:block;background:var(--sea);border-radius:8px;margin:10px 0 4px}
+.fleet td input{min-height:36px;padding:4px 6px}
+.fleet td input[type=checkbox]{width:22px;min-height:22px}
+details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.status{font-size:14px;color:var(--soft);margin-top:6px}
+@media(max-width:600px){.big{font-size:44px}table{font-size:13px}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1>Wednesday course planner</h1>
+  <div class="sub" id="hdr">Tasman Bay Cruising Club · Wednesday twilight series</div>
+</div></header>
+
+<main class="wrap">
+<section>
+  <h2>Tonight's conditions</h2>
+  <div class="grid">
+    <div class="card">
+      <div class="row">
+        <div><label for="date">Race date</label><input id="date" type="date"></div>
+        <div><label for="tws">Wind now (kn)</label><input id="tws" type="number" min="0" max="40" step="0.5" inputmode="decimal"></div>
+        <div><label for="twd">From (°T)</label><input id="twd" type="number" min="0" max="359" step="5" inputmode="numeric"></div>
+      </div>
+      <div class="row">
+        <div><label for="trend">Expected change</label>
+          <select id="trend">
+            <option value="history">Follow the harbour history</option>
+            <option value="forecast">Follow the forecast (model)</option>
+            <option value="steady">Steady</option>
+            <option value="building">Building</option>
+            <option value="dying">Dying</option>
+            <option value="sunset">Sea breeze dies near sunset</option>
+          </select></div>
+        <div><label for="shiftDir">Shift to (°T, optional)</label><input id="shiftDir" type="number" min="0" max="359" step="5" placeholder="none"></div>
+        <div><label for="shiftAt">Shift at</label><input id="shiftAt" type="time" value="18:45"></div>
+      </div>
+      <div class="status" id="src">Getting the Open-Meteo forecast…</div>
+      <div class="status" id="harb"></div>
+      <div class="status" id="hist"></div>
+      <div class="advice" id="model" hidden></div>
+    </div>
+    <div class="card">
+      <h3>Tide and light</h3>
+      <div class="kv" id="tide" style="margin-top:8px"></div>
+      <h3 style="margin-top:12px">Open-Meteo forecast, Tasman Bay</h3>
+      <div id="fc" class="note">Not available on this page: type in the wind you see.</div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2 id="recTitle">Recommended courses</h2>
+  <div id="recs" class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))"></div>
+</section>
+
+<section>
+  <h2>Other courses</h2>
+  <div class="row" style="max-width:420px"><div><label for="optDiv">Division</label><select id="optDiv"><option value="1">Division 1</option><option value="2">Division 2</option></select></div></div>
+  <h3 id="optIn" style="margin:6px 0"></h3>
+  <div class="scroll"><table id="opts"></table></div>
+  <h3 id="optOut" style="margin:18px 0 6px"></h3>
+  <div class="scroll"><table id="opts2"></table></div>
+  <details style="margin-top:14px"><summary id="optReach">Reaching courses</summary><div class="scroll"><table id="opts3"></table></div></details>
+  <p class="note">Chance is the chance that every counted boat finishes inside the time limits (first boat 100 min, the rest 120 min). Up / reach / down are shares of sailing time outside Pile 0. Each group is sorted by upwind + downwind share. The pick is the best windward-leeward course inside the target; within 10 points of the best, the longer course wins.</p>
+</section>
+
+<section>
+  <h2>During the race</h2>
+  <div class="grid" id="live"></div>
+</section>
+
+<section>
+  <h2>Race log</h2>
+  <p class="note">After racing, log what happened. The log stays on this phone; after a few nights it suggests a fleet pace from real finishes.</p>
+  <div class="grid">
+    <div class="card">
+      <div class="row">
+        <div><label for="g_div">Division</label><select id="g_div"><option value="1">Division 1</option><option value="2">Division 2</option></select></div>
+        <div><label for="g_course">Course sailed</label><select id="g_course"></select></div>
+        <div><label for="g_short">Shortened</label><select id="g_short"><option value="no">No</option><option value="yes">Yes, NYC–Pile 0</option></select></div>
+      </div>
+      <div class="row">
+        <div><label for="g_first">First boat finished</label><input id="g_first" type="time"></div>
+        <div><label for="g_last">Last boat finished</label><input id="g_last" type="time"></div>
+        <div><label for="g_dnf">DNFs</label><input id="g_dnf" type="number" min="0" value="0"></div>
+      </div>
+      <button type="button" id="g_save">Save to log</button>
+      <div class="status" id="g_msg"></div>
+    </div>
+    <div class="card">
+      <div class="scroll"><table id="g_table"></table></div>
+      <div id="g_pace" class="note" style="margin-top:8px"></div>
+      <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
+        <button class="ghost" type="button" id="g_csv">Download CSV</button>
+        <button class="ghost" type="button" id="g_copy">Copy CSV</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>Fleets</h2>
+  <p class="note" id="fleetNote"></p>
+  <div class="grid" id="fleets"></div>
+</section>
+
+<section>
+  <details>
+    <summary>Settings</summary>
+    <div class="grid" style="margin-top:10px">
+      <div class="card">
+        <h3>Race</h3>
+        <div class="row">
+          <div><label for="s_start1">Div 1 start</label><input id="s_start1" type="time"></div>
+          <div><label for="s_start2">Div 2 start</label><input id="s_start2" type="time"></div>
+        </div>
+        <div class="row">
+          <div><label for="s_limitFirst">First boat limit (min)</label><input id="s_limitFirst" type="number"></div>
+          <div><label for="s_limitOther">Other boats limit (min)</label><input id="s_limitOther" type="number"></div>
+          <div><label for="s_target">Target chance (%)</label><input id="s_target" type="number" min="50" max="99"></div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>First-boat target (min)</h3>
+        <div class="row">
+          <div><label for="s_w1a">Div 1 from</label><input id="s_w1a" type="number"></div>
+          <div><label for="s_w1b">Div 1 to</label><input id="s_w1b" type="number"></div>
+          <div><label for="s_w2a">Div 2 from</label><input id="s_w2a" type="number"></div>
+          <div><label for="s_w2b">Div 2 to</label><input id="s_w2b" type="number"></div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Boat speeds (0.88 rating)</h3>
+        <div class="row">
+          <div><label for="s_b0">&lt;8 kn</label><input id="s_b0" type="number" step="0.1"></div>
+          <div><label for="s_b1">8–12 kn</label><input id="s_b1" type="number" step="0.1"></div>
+          <div><label for="s_b2">12+ kn</label><input id="s_b2" type="number" step="0.1"></div>
+          <div><label for="s_b3">15+ kn</label><input id="s_b3" type="number" step="0.1"></div>
+        </div>
+        <div class="row">
+          <div><label for="s_pace">Fleet pace (%)</label><input id="s_pace" type="number" step="1"></div>
+          <div><label for="s_ebbMax">Harbour stream (kn)</label><input id="s_ebbMax" type="number" step="0.1"></div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Course quality</h3>
+        <div class="row">
+          <div><label for="s_upQ">Upwind if within (°)</label><input id="s_upQ" type="number"></div>
+          <div><label for="s_dnQ">Downwind if beyond (°)</label><input id="s_dnQ" type="number"></div>
+          <div><label for="s_qualityBand">Quality band (points)</label><input id="s_qualityBand" type="number" min="0" max="100"></div>
+          <div><label for="s_reachMax">Reaching course from (%)</label><input id="s_reachMax" type="number" min="30" max="100"></div>
+        </div>
+        <button class="ghost" id="reset" type="button">Reset settings</button>
+      </div>
+    </div>
+  </details>
+</section>
+
+<section>
+  <details>
+    <summary>How it works</summary>
+    <ul class="note">
+      <li>Courses, marks and lines are from the TBCC Standard Sailing Instructions v1.18. Leg lengths come from the mark positions, scaled to the course card distances.</li>
+      <li>Each boat's speed is the 0.88-rated speed for the wind band (Course guide, column C) times its rating ÷ 0.88, times the fleet pace. Speed then depends on the leg's angle to the wind: beats are tacked, runs are gybed, reaches are fastest.</li>
+      <li>The harbour legs (Pile 6 to Pile 0, Pile 0 to Pile 5) feel the tidal stream, worked out from the LINZ Nelson tide times: up to the set strength at a 3 m range. An ebb helps you out and slows you coming home.</li>
+      <li>The wind follows your expected change. The app runs each course 400 times, varying the overall wind and each boat's performance by the amount seen in TBCC results (about ±4% in breeze, ±8% in light air).</li>
+      <li>It looks only at courses where the first boat finishes inside the division's target (Div 1 80–90 min, Div 2 75–85 min) with at least a 95% chance that every counted boat finishes. Courses that are 65% or more reaching are never picked. Among the rest it takes the most upwind and downwind sailing, then the longer course. If nothing fits, it takes the longest course that passes, then one that passes if shortened at the NYC–Pile 0 line.</li>
+      <li>During the race, enter when the leader rounds a mark: the app rescales the pace from the real time and re-checks the finish, the shortened finish and any extension.</li>
+      <li>Wind now: the Port Nelson Fairway station when it is reporting, otherwise the Open-Meteo forecast (a weather model, not a measurement). Always correct it to what you see on the water.</li>
+      <li>Expected change: by default the harbour history, which is what the Fairway wind did on past evenings like tonight (same start wind band, nearest months, at least 8 evenings), rebuilt every night from the saved harbour data. Their spread sets how uncertain the evening is. The weather model is used to warn about big gradient changes (5 kn or 45° within two hours); choose "Follow the forecast" to race on it.</li>
+      <li>Fleets are the entries of the current Wednesday series, from its Sailwave results; until the new series has results, the previous series' entries are used.</li>
+    </ul>
+  </details>
+</section>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>

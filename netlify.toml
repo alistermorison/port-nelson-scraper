@@ -1,5 +1,8 @@
 # Netlify's free plan charges 15 credits for every production deploy (300 a month).
 # Only deploy when the page itself changes: the nightly history commit, the
 # scraper, tests and docs don't need a deploy. Exit 0 here means "skip the build".
+# When Netlify can't load its build cache, CACHED_COMMIT_REF is empty or equals COMMIT_REF, the diff
+# is always empty and every deploy is skipped (29 Oct to 16 Dec 2026). Then compare with the previous
+# commit instead.
 [build]
-  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- app planner netlify.toml ':!app/climatology.json' ':!planner/evening.json' ':!planner/tools' ':!planner/data' ':!planner/README.md' ':!app/*.test.mjs' ':!app/build-climatology.mjs' ':!app/README.md'"
+  ignore = "BASE=$CACHED_COMMIT_REF; if [ -z \"$BASE\" ] || [ \"$BASE\" = \"$COMMIT_REF\" ]; then BASE=$COMMIT_REF^; fi; git diff --quiet $BASE $COMMIT_REF -- app planner netlify.toml ':!app/climatology.json' ':!planner/evening.json' ':!planner/tools' ':!planner/data' ':!planner/README.md' ':!app/*.test.mjs' ':!app/build-climatology.mjs' ':!app/README.md'"

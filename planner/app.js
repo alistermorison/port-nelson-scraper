@@ -179,6 +179,7 @@ function renderOptions() {
 
 function renderHistory(cond) {
   $('twsLabel').textContent = `Wind at ${S.decide} (kn)`;
+  $('reachBand').textContent = `Legs between ${S.upQ}° and ${S.dnQ}° are reaches.`;
   const h = cond.hist, MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   if (!H) { $('hist').textContent = 'Harbour history not loaded.'; }
   else if (!h) { $('hist').textContent = 'Not enough past evenings like this in the harbour history: using a steady wind.'; }

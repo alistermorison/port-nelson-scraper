@@ -190,11 +190,12 @@ details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;alig
       <div class="card">
         <h3>Course quality</h3>
         <div class="row">
-          <div><label for="s_upQ">Upwind if within (°)</label><input id="s_upQ" type="number"></div>
-          <div><label for="s_dnQ">Downwind if beyond (°)</label><input id="s_dnQ" type="number"></div>
+          <div><label for="s_upQ">Upwind: leg within ___° of the true wind</label><input id="s_upQ" type="number" min="0" max="90"></div>
+          <div><label for="s_dnQ">Downwind: leg ___° or more off the true wind</label><input id="s_dnQ" type="number" min="90" max="180"></div>
           <div><label for="s_qualityBand">Quality band (points)</label><input id="s_qualityBand" type="number" min="0" max="100"></div>
           <div><label for="s_reachMax">Reaching course from (%)</label><input id="s_reachMax" type="number" min="30" max="100"></div>
         </div>
+        <p class="note">Angles are between the true wind and the leg's rhumb line, mark to mark: 0° is dead upwind, 180° dead downwind. <span id="reachBand">Legs between the two are reaches.</span> Percentages are shares of sailing time outside the harbour, using the wind when each boat sails the leg.</p>
         <button class="ghost" id="reset" type="button">Reset settings</button>
       </div>
     </div>
